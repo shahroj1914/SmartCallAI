@@ -1,4 +1,5 @@
-﻿package com.example.smartcallai
+
+package com.example.smartcallai
 
 import android.telecom.Call
 import android.telecom.CallScreeningService
@@ -14,22 +15,15 @@ class MyCallScreeningService : CallScreeningService() {
             val number = callDetails.handle
                 ?.schemeSpecificPart ?: ""
 
-            val prefs = getSharedPreferences("SmartCallAI", MODE_PRIVATE)
-
-            val trusted = prefs.getStringSet(
-                "trusted_numbers", emptySet()
-            ) ?: emptySet()
-
-            val blocked = prefs.getStringSet(
-                "blocked_numbers", emptySet()
-            ) ?: emptySet()
-
-            val result = ScreeningEngine().evaluate(
-                number, trusted, blocked
+            val prefs = getSharedPreferences(
+                "SmartCallAI", MODE_PRIVATE
             )
 
-            val shouldBlock =
-                result.decision == ScreeningDecision.BLOCK
+            val result = ScreeningEngine().evaluate(
+                number,
+                prefs.getStringSet("trusted_numbers", emptySet()) ?: emptySet(),
+                prefs.getStringSet("blocked_numbers", emptySet()) ?: emptySet()
+            )
 
             val history = prefs.getString("history", "") ?: ""
 
@@ -47,15 +41,16 @@ class MyCallScreeningService : CallScreeningService() {
                     .joinToString("\n")
             ).apply()
 
+            // Always allow incoming calls.
             val response = CallResponse.Builder()
-                .setDisallowCall(shouldBlock)
-                .setRejectCall(shouldBlock)
+                .setDisallowCall(false)
+                .setRejectCall(false)
                 .setSilenceCall(false)
                 .build()
 
             respondToCall(callDetails, response)
 
-            Log.d("SmartCallAI", "Screened: ${result.number}")
+            Log.d("SmartCallAI", "Call allowed: ${result.number}")
 
         } catch (e: Exception) {
             Log.e("SmartCallAI", "Screening error", e)
